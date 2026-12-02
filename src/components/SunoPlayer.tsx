@@ -3,7 +3,7 @@ import { getSunoMeta } from "../lib/fetchSunoTitle";
 import { useI18n } from "../lib/i18n";
 import { useColorScheme } from "./ColorSchemeProvider";
 import { COLOR_SCHEMES } from "../lib/themes";
-import nepp1963Logo from "../assets/nepp1963-logo.webp";
+import nepp1963Logo from "../../public/nepp1963-logo.webp";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Play,
@@ -122,6 +122,13 @@ function getPlayableAudioUrl(song: Song | null | undefined): string {
   if (!song) return "";
   const id = extractSunoId(song.url) ?? extractSunoId(song.audioUrl);
   return id ? `/api/public/suno-audio?id=${encodeURIComponent(id)}` : song.audioUrl;
+}
+
+function getSunoSongUrl(song: Song | null | undefined): string {
+  if (!song) return "";
+  const id = extractSunoId(song.url) ?? extractSunoId(song.audioUrl);
+  if (id) return `https://suno.com/song/${id}`;
+  return song.url.startsWith("http") ? song.url : `https://${song.url}`;
 }
 
 export default function SunoPlayer() {
@@ -279,7 +286,6 @@ export default function SunoPlayer() {
     },
     [showDuplicateWarning],
   );
-
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -473,64 +479,6 @@ export default function SunoPlayer() {
     });
   };
 
-  // Assign the real source and call play() inside the tap event. Edge does not
-  // reliably preserve user activation until the state-driven effect runs.
-  const startAudioFromGesture = (song: Song | null | undefined) => {
-    const audio = audioRef.current;
-    const playableUrl = getPlayableAudioUrl(song);
-    if (!audio || !playableUrl) return;
-    const resolvedUrl = new URL(playableUrl, window.location.href).href;
-    if (audio.src !== resolvedUrl) {
-      audio.src = playableUrl;
-      audio.load();
-    }
-    setPlaybackError(false);
-    audio.play().catch(() => setPlaybackError(true));
-  };
-
-  const playSong = (index: number) => {
-    startAudioFromGesture(songs[index]);
-    setCurrentIndex(index);
-    setIsPlaying(true);
-    const targetFolder = songs[index]?.folder;
-    if (targetFolder) {
-      setExpandedFolders((prev) =>
-        prev.has(targetFolder) ? prev : new Set([...prev, targetFolder]),
-      );
-    }
-  };
-
-
-  const togglePlay = () => {
-    if (currentIndex < 0 && songs.length > 0) {
-      const targetFolder = songs[0]?.folder;
-      setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
-      playSong(0);
-      return;
-    }
-    const audio = audioRef.current;
-    if (!isPlaying) {
-      startAudioFromGesture(currentSong);
-    } else {
-      audio?.pause();
-    }
-    setIsPlaying((p) => {
-
-      const next = !p;
-      if (next) {
-        const targetFolder = songs[currentIndex]?.folder;
-        setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
-      }
-      return next;
-    });
-  };
-
-  // Focus the now-playing song's folder (collapse others) — used when tapping the player
-  const focusCurrentFolder = () => {
-    const targetFolder = songs[currentIndex]?.folder;
-    setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
-  };
-
   // Display order: folders (in folder order) then unfoldered
   const displayOrder = (() => {
     const list: number[] = [];
@@ -545,26 +493,79 @@ export default function SunoPlayer() {
     return list;
   })();
 
+  // Open the SUNO song page in a new tab when the user presses Play.
+  const openSunoPageInNewTab = (song: Song | null | undefined) => {
+    const sunoUrl = getSunoSongUrl(song);
+    if (!sunoUrl || typeof window === "undefined") return;
+    setPlaybackError(false);
+    window.open(sunoUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const selectAndExpandIndex = (index: number) => {
+    if (index < 0 || index >= songs.length) return;
+    setPlaybackError(false);
+    setCurrentIndex(index);
+    const targetFolder = songs[index]?.folder;
+    if (targetFolder) {
+      setExpandedFolders((prev) =>
+        prev.has(targetFolder) ? prev : new Set([...prev, targetFolder]),
+      );
+    }
+  };
+
+  const playSong = (index: number) => {
+    if (index < 0 || index >= songs.length) return;
+    openSunoPageInNewTab(songs[index]);
+    setCurrentIndex(index);
+    setIsPlaying(true);
+    const targetFolder = songs[index]?.folder;
+    if (targetFolder) {
+      setExpandedFolders((prev) =>
+        prev.has(targetFolder) ? prev : new Set([...prev, targetFolder]),
+      );
+    }
+  };
+
+  const togglePlay = () => {
+    const order = displayOrder;
+    if (currentIndex < 0 && order.length > 0) {
+      const firstIndex = order[0];
+      const targetFolder = songs[firstIndex]?.folder;
+      setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
+      playSong(firstIndex);
+      return;
+    }
+    const nextPlaying = !isPlaying;
+    if (nextPlaying && currentSong) {
+      openSunoPageInNewTab(currentSong);
+      const targetFolder = songs[currentIndex]?.folder;
+      setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
+    }
+    setIsPlaying(nextPlaying);
+  };
+
+  // Focus the now-playing song's folder (collapse others) — used when tapping the player
+  const focusCurrentFolder = () => {
+    const targetFolder = songs[currentIndex]?.folder;
+    setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
+  };
+
   const playNext = () => {
     if (songs.length === 0) return;
     const order = displayOrder;
+    if (order.length === 0) return;
     const pos = order.indexOf(currentIndex);
     const next = pos < 0 ? order[0] : order[(pos + 1) % order.length];
-    playSong(next);
+    selectAndExpandIndex(next);
   };
 
   const playPrev = () => {
-    const audio = audioRef.current;
-    if (audio && audio.currentTime > 3) {
-      audio.currentTime = 0;
-      setProgress(0);
-      return;
-    }
     if (songs.length === 0) return;
     const order = displayOrder;
+    if (order.length === 0) return;
     const pos = order.indexOf(currentIndex);
     const prev = pos <= 0 ? order[order.length - 1] : order[pos - 1];
-    playSong(prev);
+    selectAndExpandIndex(prev);
   };
 
   const playNextFolder = () => {
@@ -577,7 +578,7 @@ export default function SunoPlayer() {
       const f = ordered[(idx + i) % ordered.length];
       const firstSongIdx = songs.findIndex((s) => (s.folder ?? null) === f);
       if (firstSongIdx >= 0) {
-        playSong(firstSongIdx);
+        selectAndExpandIndex(firstSongIdx);
         return;
       }
     }
@@ -593,7 +594,7 @@ export default function SunoPlayer() {
       const f = ordered[(start - i + ordered.length) % ordered.length];
       const firstSongIdx = songs.findIndex((s) => (s.folder ?? null) === f);
       if (firstSongIdx >= 0) {
-        playSong(firstSongIdx);
+        selectAndExpandIndex(firstSongIdx);
         return;
       }
     }
@@ -608,7 +609,7 @@ export default function SunoPlayer() {
     // Collapse all folders, then expand only the one containing the song
     const targetFolder = songs[next]?.folder;
     setExpandedFolders(targetFolder ? new Set([targetFolder]) : new Set());
-    playSong(next);
+    selectAndExpandIndex(next);
   };
 
   // Folder management
@@ -927,7 +928,7 @@ export default function SunoPlayer() {
     }
   }, [songs, folders, folderOrder, lockedFolders, immutableFolders, originalOrder, hydrated]);
 
-  // Persist current playback position (throttled by timeupdate firing rate)
+  // Persist current playback position
   useEffect(() => {
     if (!hydrated) return;
     if (!currentSong) {
@@ -957,100 +958,6 @@ export default function SunoPlayer() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [songs.length]);
 
-  const currentAudioUrl = getPlayableAudioUrl(currentSong);
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (currentAudioUrl) {
-      const sameSrc = audio.src.endsWith(currentAudioUrl) || audio.src === currentAudioUrl;
-      if (!sameSrc) {
-        audio.src = currentAudioUrl;
-        audio.load();
-        if (resumeTimeRef.current && resumeTimeRef.current > 0) {
-          const target = resumeTimeRef.current;
-          resumeTimeRef.current = null;
-          const onLoaded = () => {
-            try {
-              audio.currentTime = target;
-              setProgress(target);
-            } catch {
-              /* ignore */
-            }
-            audio.removeEventListener("loadedmetadata", onLoaded);
-          };
-          audio.addEventListener("loadedmetadata", onLoaded);
-        }
-      }
-      if (isPlaying) {
-        if (audio.paused) audio.play().catch(() => {});
-      } else {
-        audio.pause();
-      }
-    } else {
-      audio.pause();
-      audio.src = "";
-    }
-  }, [currentAudioUrl, isPlaying]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    let attempt = 0;
-    const id = currentSong ? extractSunoId(currentSong.url) ?? extractSunoId(currentSong.audioUrl) : null;
-    // Fallback chain: retry proxy (cache-busted), then direct SUNO CDN files.
-    const fallbacks = id
-      ? [
-          `/api/public/suno-audio?id=${id}&r=${Date.now()}`,
-          `https://cdn1.suno.ai/${id}.mp3`,
-          `https://cdn1.suno.ai/${id}.mp4`,
-        ]
-      : [];
-    const onError = () => {
-      const err = audio.error;
-      if (!audio.src || !err || err.code === 1 /* MEDIA_ERR_ABORTED */) {
-        return;
-      }
-      if (attempt < fallbacks.length) {
-        const pos = audio.currentTime || 0;
-        const wasPlaying = isPlayingRef.current;
-        audio.src = fallbacks[attempt++];
-        audio.load();
-        if (pos > 0) {
-          audio.addEventListener("loadedmetadata", () => { try { audio.currentTime = pos; } catch { /* ignore */ } }, { once: true });
-        }
-        if (wasPlaying) audio.play().catch(() => {});
-        return;
-      }
-      setPlaybackError(true);
-      setIsPlaying(false);
-    };
-    const onPlaying = () => setPlaybackError(false);
-    const onLoadStart = () => setPlaybackError(false);
-    audio.addEventListener("error", onError);
-    audio.addEventListener("playing", onPlaying);
-    audio.addEventListener("loadstart", onLoadStart);
-    return () => {
-      audio.removeEventListener("error", onError);
-      audio.removeEventListener("playing", onPlaying);
-      audio.removeEventListener("loadstart", onLoadStart);
-    };
-  }, [currentAudioUrl]);
-
-  // Warm the cache for the next song so it starts faster.
-  useEffect(() => {
-    if (!currentSong) return;
-    const idx = songs.findIndex((s) => s.id === currentSong.id);
-    const next = idx >= 0 ? songs[idx + 1] : undefined;
-    const url = getPlayableAudioUrl(next);
-    if (!url) return;
-    const t = setTimeout(() => {
-      fetch(url, { headers: { Range: "bytes=0-524287" } }).catch(() => {});
-    }, 3000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentAudioUrl]);
-
-
   // Apply & persist volume / mute
   useEffect(() => {
     const audio = audioRef.current;
@@ -1066,50 +973,10 @@ export default function SunoPlayer() {
     }
   }, [volume, muted, currentSong]);
 
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    const onTime = () => setProgress(audio.currentTime);
-    const onDur = () => setDuration(audio.duration || 0);
-    const onEnd = () => {
-      if (repeatMode === "repeat" && audio) {
-        audio.currentTime = 0;
-        audio.play().catch(() => {});
-        return;
-      }
-      if (repeatMode === "once") {
-        audio.pause();
-        audio.currentTime = 0;
-        setIsPlaying(false);
-        return;
-      }
-      playNext();
-    };
-    audio.addEventListener("timeupdate", onTime);
-    audio.addEventListener("durationchange", onDur);
-    audio.addEventListener("ended", onEnd);
-    return () => {
-      audio.removeEventListener("timeupdate", onTime);
-      audio.removeEventListener("durationchange", onDur);
-      audio.removeEventListener("ended", onEnd);
-    };
-  }, [songs.length, currentIndex, repeatMode]);
-
-  // Mobile browsers sometimes stop firing timeupdate (or the audio element is
-  // swapped). Poll the live element while playing and resync when the page
-  // becomes visible again so the progress bar and title never freeze.
   const [marqueeKey, setMarqueeKey] = useState(0);
   useEffect(() => {
-    const sync = () => {
-      const a = audioRef.current;
-      if (!a) return;
-      setProgress(a.currentTime || 0);
-      if (a.duration && isFinite(a.duration)) setDuration(a.duration);
-    };
-    const id = isPlaying ? window.setInterval(sync, 250) : undefined;
     const onVis = () => {
       if (document.visibilityState === "visible") {
-        sync();
         setMarqueeKey((k) => k + 1);
       }
     };
@@ -1117,14 +984,13 @@ export default function SunoPlayer() {
     window.addEventListener("pageshow", onVis);
     window.addEventListener("focus", onVis);
     return () => {
-      if (id) window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pageshow", onVis);
       window.removeEventListener("focus", onVis);
     };
   }, [isPlaying, currentIndex]);
 
-  // Keep the folder of the currently playing song open at all times
+  // Keep the folder of the currently selected/playing song open when active
   useEffect(() => {
     if (!isPlaying || currentIndex < 0) return;
     const targetFolder = songs[currentIndex]?.folder;
@@ -1507,119 +1373,115 @@ export default function SunoPlayer() {
             </button>
           </div>
           <div className="flex items-center gap-0.5">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleSongLock(song.id, "delete");
-          }}
-          disabled={isImmutable}
-          aria-pressed={song.lock === "delete"}
-          className={`p-1.5 rounded-lg transition-all hover:bg-primary/10 disabled:opacity-30 disabled:cursor-not-allowed ${song.lock === "delete" ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
-          title={isImmutable ? t("deletionLockDisabled") : song.lock === "delete" ? t("deletionLockOff") : t("deletionLockOn")}
-          aria-label={t("deletionLock")}
-        >
-          {song.lock === "delete" ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleSongLock(song.id, "immutable");
-          }}
-          aria-pressed={isImmutable}
-          className={`p-1.5 rounded-lg transition-all hover:bg-primary/10 ${isImmutable ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
-          title={isImmutable ? t("immutableLockOff") : t("immutableLockOn")}
-          aria-label={t("immutableLock")}
-        >
-          {isImmutable ? <ShieldCheck className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-        </button>
-        {folders.length > 0 && (
-          <div className="relative">
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                setAssignFolderSongId(assignFolderSongId === song.id ? null : song.id);
+                toggleSongLock(song.id, "delete");
               }}
               disabled={isImmutable}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-              title={isImmutable ? t("immutableLockHint") : t("assignToFolder")}
+              aria-pressed={song.lock === "delete"}
+              className={`p-1.5 rounded-lg transition-all hover:bg-primary/10 disabled:opacity-30 disabled:cursor-not-allowed ${song.lock === "delete" ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
+              title={isImmutable ? t("deletionLockDisabled") : song.lock === "delete" ? t("deletionLockOff") : t("deletionLockOn")}
+              aria-label={t("deletionLock")}
             >
-              <FolderOpen className="w-3.5 h-3.5" />
+              {song.lock === "delete" ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
             </button>
-            {assignFolderSongId === song.id && (
-              <div className="absolute right-0 top-full mt-1 z-50 bg-card border border-border rounded-lg shadow-lg py-1 min-w-[140px]">
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleSongLock(song.id, "immutable");
+              }}
+              aria-pressed={isImmutable}
+              className={`p-1.5 rounded-lg transition-all hover:bg-primary/10 ${isImmutable ? "text-primary" : "text-muted-foreground hover:text-primary"}`}
+              title={isImmutable ? t("immutableLockOff") : t("immutableLockOn")}
+              aria-label={t("immutableLock")}
+            >
+              {isImmutable ? <ShieldCheck className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
+            </button>
+            {folders.length > 0 && (
+              <div className="relative">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    assignToFolder(song.id, undefined);
+                    setAssignFolderSongId(assignFolderSongId === song.id ? null : song.id);
                   }}
-                  className="w-full text-left px-3 py-1.5 text-xs hover:bg-secondary transition-colors text-muted-foreground"
+                  disabled={isImmutable}
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                  title={isImmutable ? t("immutableLockHint") : t("assignToFolder")}
                 >
-                  {t("noFolder")}
+                  <FolderOpen className="w-3.5 h-3.5" />
                 </button>
-                {folders.map((f) => (
-                  <button
-                    key={f}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      assignToFolder(song.id, f);
-                    }}
-                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-secondary transition-colors ${song.folder === f ? "text-primary font-medium" : "text-foreground"}`}
-                  >
-                    {f}
-                  </button>
-                ))}
+                {assignFolderSongId === song.id && (
+                  <div className="absolute right-0 top-full mt-1 z-50 bg-card border border-border rounded-lg shadow-lg py-1 min-w-[140px]">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        assignToFolder(song.id, undefined);
+                      }}
+                      className="w-full text-left px-3 py-1.5 text-xs hover:bg-secondary transition-colors text-muted-foreground"
+                    >
+                      {t("noFolder")}
+                    </button>
+                    {folders.map((f) => (
+                      <button
+                        key={f}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          assignToFolder(song.id, f);
+                        }}
+                        className={`w-full text-left px-3 py-1.5 text-xs hover:bg-secondary transition-colors ${song.folder === f ? "text-primary font-medium" : "text-foreground"}`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </div>
-        )}
-        {editingSongId === song.id ? (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              commitEditTitle();
-            }}
-            className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-all"
-            title={t("saveTitle")}
-          >
-            <Check className="w-4 h-4" />
-          </button>
-        ) : (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              startEditTitle(song);
-            }}
-            className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
-            title={t("editTitle")}
-          >
-            <Pencil className="w-3.5 h-3.5" />
-          </button>
-        )}
-        <a
-          href={
-            song.url.startsWith("http")
-              ? song.url
-              : `https://suno.com/song/${extractSunoId(song.url)}`
-          }
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
-          title={t("openOnSuno")}
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-        </a>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            removeSong(song.id);
-          }}
-          disabled={!!song.lock}
-          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-          title={song.lock ? t("lockedSongHint") : t("removeSong")}
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+            {editingSongId === song.id ? (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  commitEditTitle();
+                }}
+                className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-all"
+                title={t("saveTitle")}
+              >
+                <Check className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  startEditTitle(song);
+                }}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                title={t("editTitle")}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <a
+              href={getSunoSongUrl(song)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+              title={t("openOnSuno")}
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                removeSong(song.id);
+              }}
+              disabled={!!song.lock}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
+              title={song.lock ? t("lockedSongHint") : t("removeSong")}
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </motion.div>
@@ -1628,7 +1490,7 @@ export default function SunoPlayer() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-start py-8 px-4">
-      <audio ref={audioRef} preload="auto" />
+      <audio ref={audioRef} preload="none" />
       <input
         ref={fileInputRef}
         type="file"
@@ -1732,16 +1594,7 @@ export default function SunoPlayer() {
             />
           </a>
           <h1 className="text-2xl font-bold text-foreground tracking-tight font-[var(--font-display)]">
-            <a
-              href="https://suno.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-              title="Open SUNO home"
-            >
-              SUNO
-            </a>{" "}
-            {t("title").replace(/^SUNO\s*/i, "")}
+            <span className="text-primary">SUNO</span> Playlist Organizer
           </h1>
         </div>
         <p className="text-muted-foreground text-sm ml-[52px]">{t("subtitle")}</p>
@@ -1754,11 +1607,7 @@ export default function SunoPlayer() {
         {currentSong && (
           <div className="flex items-center justify-end gap-0.5 mb-2 -mt-1">
             <a
-              href={
-                currentSong.url.startsWith("http")
-                  ? currentSong.url
-                  : `https://suno.com/song/${extractSunoId(currentSong.url)}`
-              }
+              href={getSunoSongUrl(currentSong)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}

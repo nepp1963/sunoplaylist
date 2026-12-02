@@ -12,14 +12,14 @@ export type ManualContent = {
 
 const en: ManualContent = {
   back: "← Back to Player",
-  title: "SUNO Playlist Player — User Manual",
+  title: "SUNO Playlist Organizer Organizer — User Manual",
   subtitle: "A complete guide to every feature of the app, on desktop and mobile.",
   version: "v1.0",
   sections: [
     {
       heading: "1. Overview",
       blocks: [
-        { p: "SUNO Playlist Player lets you collect, organize, and play music tracks hosted on <strong>suno.com</strong>. Paste a SUNO link and the app fetches its title, cover art, and audio so you can build playlists grouped into folders." },
+        { p: "SUNO Playlist Organizer Organizer lets you collect, organize, and play music tracks hosted on <strong>suno.com</strong>. Paste a SUNO link and the app fetches its title, cover art, and audio so you can build playlists grouped into folders." },
       ],
     },
     {
@@ -100,7 +100,7 @@ const en: ManualContent = {
     {
       heading: "10. About & Disclaimer",
       blocks: [
-        { p: "SUNO Playlist Player is an independent web app for organizing personal SUNO links. It does not host audio; playback streams directly from SUNO. All trademarks belong to their respective owners." },
+        { p: "SUNO Playlist Organizer Organizer is an independent web app for organizing personal SUNO links. It does not host audio; playback streams directly from SUNO. All trademarks belong to their respective owners." },
       ],
     },
   ],
@@ -240,12 +240,12 @@ const pt: ManualContent = {
 
 const it: ManualContent = {
   back: "← Torna al player",
-  title: "SUNO Playlist Player — Manuale utente",
+  title: "SUNO Playlist Organizer Organizer — Manuale utente",
   subtitle: "Guida completa a tutte le funzioni, su desktop e mobile.",
   version: "v1.0",
   sections: [
     { heading: "1. Panoramica", blocks: [
-      { p: "SUNO Playlist Player ti permette di raccogliere, organizzare e ascoltare brani ospitati su <strong>suno.com</strong>. Incolla un link SUNO e l'app recupera titolo, copertina e audio per creare playlist raggruppate in cartelle." },
+      { p: "SUNO Playlist Organizer Organizer ti permette di raccogliere, organizzare e ascoltare brani ospitati su <strong>suno.com</strong>. Incolla un link SUNO e l'app recupera titolo, copertina e audio per creare playlist raggruppate in cartelle." },
     ]},
     { heading: "2. Aggiungere brani", blocks: [
       { p: "<strong>Modalità auto-caricamento:</strong> Incolla uno o più URL SUNO (uno per riga). L'app recupera automaticamente i metadati di ogni brano e lo aggiunge alla cartella corrente." },
@@ -299,19 +299,19 @@ const it: ManualContent = {
       { p: "L'app è completamente responsive. Aggiungi brani, crea cartelle, riproduci, mescola, salva e carica playlist da qualsiasi browser mobile — stesse funzioni del desktop." },
     ]},
     { heading: "10. Informazioni e avvertenze", blocks: [
-      { p: "SUNO Playlist Player è un'app web indipendente per organizzare link SUNO personali. Non ospita audio; la riproduzione avviene direttamente da SUNO. I marchi appartengono ai rispettivi proprietari." },
+      { p: "SUNO Playlist Organizer Organizer è un'app web indipendente per organizzare link SUNO personali. Non ospita audio; la riproduzione avviene direttamente da SUNO. I marchi appartengono ai rispettivi proprietari." },
     ]},
   ],
 };
 
 const de: ManualContent = {
   back: "← Zurück zum Player",
-  title: "SUNO Playlist Player — Benutzerhandbuch",
+  title: "SUNO Playlist Organizer Organizer — Benutzerhandbuch",
   subtitle: "Vollständige Anleitung zu allen Funktionen auf Desktop und Mobil.",
   version: "v1.0",
   sections: [
     { heading: "1. Überblick", blocks: [
-      { p: "Mit dem SUNO Playlist Player kannst du Tracks von <strong>suno.com</strong> sammeln, organisieren und abspielen. Füge einen SUNO-Link ein und die App lädt Titel, Cover und Audio, sodass du in Ordnern gruppierte Playlists erstellst." },
+      { p: "Mit dem SUNO Playlist Organizer Organizer kannst du Tracks von <strong>suno.com</strong> sammeln, organisieren und abspielen. Füge einen SUNO-Link ein und die App lädt Titel, Cover und Audio, sodass du in Ordnern gruppierte Playlists erstellst." },
     ]},
     { heading: "2. Songs hinzufügen", blocks: [
       { p: "<strong>Auto-Lade-Modus:</strong> Füge eine oder mehrere SUNO-URLs ein (eine pro Zeile). Die App lädt automatisch die Metadaten und fügt jeden Track zur aktuellen Ordner hinzu." },
@@ -365,7 +365,7 @@ const de: ManualContent = {
       { p: "Die App ist voll responsiv. Songs hinzufügen, Ordner erstellen, abspielen, mischen, speichern und laden — vom Smartphone-Browser mit denselben Funktionen wie auf dem Desktop." },
     ]},
     { heading: "10. Über & Haftungsausschluss", blocks: [
-      { p: "Der SUNO Playlist Player ist eine unabhängige Web-App zum Organisieren persönlicher SUNO-Links. Audio wird nicht gehostet; die Wiedergabe streamt direkt von SUNO. Alle Marken gehören ihren jeweiligen Inhabern." },
+      { p: "Der SUNO Playlist Organizer Organizer ist eine unabhängige Web-App zum Organisieren persönlicher SUNO-Links. Audio wird nicht gehostet; die Wiedergabe streamt direkt von SUNO. Alle Marken gehören ihren jeweiligen Inhabern." },
     ]},
   ],
 };
